@@ -6,6 +6,11 @@ import type { SaveResult, StashInfo } from "../lib/stash-core.ts";
 
 const USAGE = "Usage: /stash [pop | drop | list]";
 
+// Async functions run synchronously up to the first await, so fn starts at once.
+const safe = async (ctx: ExtensionContext, fn: () => void | Promise<void>): Promise<void> => {
+  try { await fn(); } catch (error) { ctx.ui.notify(`draft-stash: ${error instanceof Error ? error.message : String(error)}`, "error"); }
+};
+
 export default function (pi: ExtensionAPI) {
   const root = process.env.PI_DRAFT_STASH_DIR || join(getAgentDir(), "stash");
   const keyEnv = process.env.PI_DRAFT_STASH_KEY;
@@ -30,7 +35,7 @@ export default function (pi: ExtensionAPI) {
     try {
       r = saveStash(root, text, new Date(), defaultTempRoots());
     } catch (error) {
-      ctx.ui.notify(`Stash failed, draft kept: ${(error as Error).message}`, "error");
+      ctx.ui.notify(`Stash failed, draft kept: ${error instanceof Error ? error.message : String(error)}`, "error");
 
       return undefined;
     }
@@ -53,7 +58,7 @@ export default function (pi: ExtensionAPI) {
     try {
       result = popStash(root, info.name, new Date());
     } catch (error) {
-      ctx.ui.notify(`Restore failed: ${(error as Error).message}`, "error");
+      ctx.ui.notify(`Restore failed: ${error instanceof Error ? error.message : String(error)}`, "error");
 
       return;
     }
@@ -85,12 +90,10 @@ export default function (pi: ExtensionAPI) {
     return choice === undefined ? undefined : list[labels.indexOf(choice)];
   }
 
-  // Async functions run synchronously up to the first await, so fn starts at once.
-  const safe = async (ctx: ExtensionContext, fn: () => void | Promise<void>): Promise<void> => {
-    try { await fn(); } catch (error) { ctx.ui.notify(`draft-stash: ${(error as Error).message}`, "error"); }
-  };
-
   if (key !== "" && key.toLowerCase() !== "none") {
+    // SAFETY: the key comes from the user's PI_DRAFT_STASH_KEY, and pi-tui defines KeyId only as a type,
+    // so nothing here can prove the string is one. The cast passes it to registerShortcut unchanged.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     pi.registerShortcut(key as Parameters<ExtensionAPI["registerShortcut"]>[0], {
       description: "Stash the prompt draft, or restore the newest stash when the editor is empty",
       handler: (ctx) => safe(ctx, () => {
@@ -108,7 +111,7 @@ export default function (pi: ExtensionAPI) {
     description: "Restore a stashed draft (pop | drop | list)",
     getArgumentCompletions: (prefix) =>
       // A fully typed word gets no suggestion, so Enter runs the command instead of accepting it.
-      ["pop", "drop", "list"].filter((v) => v.startsWith(prefix) && v !== prefix).map((v) => ({ value: v, label: v })),
+      ["pop", "drop", "list"].flatMap((v) => (v.startsWith(prefix) && v !== prefix ? [{ value: v, label: v }] : [])),
     handler: (args, ctx) => safe(ctx, async () => {
       if (!ctx.hasUI) {return;}
 
@@ -144,7 +147,10 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", (_event, ctx) => {
     if (!ctx.hasUI) {return;}
 
-    try { pruneTrash(root, new Date()); updateStatus(ctx); } catch {}
+    try { pruneTrash(root, new Date()); updateStatus(ctx); } catch {
+      // Pruning is best effort: another session can remove an entry mid-scan, and a failed prune must not block
+      // session start. The next session start prunes again.
+    }
   });
 
   pi.on("input", (event, ctx) => {

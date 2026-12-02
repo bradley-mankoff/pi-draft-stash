@@ -23,7 +23,9 @@ const imageFileRe = new RegExp(`^image-.*\\.(${IMAGE_EXTS.join("|")})$`, "i");
 export function defaultTempRoots(): Array<string> {
   const roots = [tmpdir()];
 
-  try { roots.push(realpathSync(tmpdir())); } catch {}
+  try { roots.push(realpathSync(tmpdir())); } catch {
+    // tmpdir() is already in roots unresolved; a folder that cannot be resolved has no real path to add.
+  }
 
   roots.push("/tmp", "/private/tmp", "/var/folders", "/private/var/folders");
 
@@ -75,10 +77,10 @@ export function slugify(text: string): string {
   return slug || "draft";
 }
 
-export function stampName(now: Date): string {
-  const p = (n: number, w = 2) => String(n).padStart(w, "0");
+const pad = (n: number, w = 2) => String(n).padStart(w, "0");
 
-  return `${p(now.getFullYear(), 4)}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+export function stampName(now: Date): string {
+  return `${pad(now.getFullYear(), 4)}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
 export function saveStash(root: string, text: string, now: Date, roots: Array<string>): SaveResult {
