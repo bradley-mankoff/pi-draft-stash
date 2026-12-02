@@ -77,10 +77,10 @@ export function slugify(text: string): string {
   return slug || "draft";
 }
 
-const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+const padNumber = (n: number, w = 2) => String(n).padStart(w, "0");
 
 export function stampName(now: Date): string {
-  return `${pad(now.getFullYear(), 4)}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${padNumber(now.getFullYear(), 4)}${padNumber(now.getMonth() + 1)}${padNumber(now.getDate())}-${padNumber(now.getHours())}${padNumber(now.getMinutes())}${padNumber(now.getSeconds())}`;
 }
 
 export function saveStash(root: string, text: string, now: Date, roots: Array<string>): SaveResult {

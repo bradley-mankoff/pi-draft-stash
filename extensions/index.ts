@@ -6,9 +6,15 @@ import type { SaveResult, StashInfo } from "../lib/stash-core.ts";
 
 const USAGE = "Usage: /stash [pop | drop | list]";
 
+const errorMessage = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
+
 // Async functions run synchronously up to the first await, so fn starts at once.
-const safe = async (ctx: ExtensionContext, fn: () => void | Promise<void>): Promise<void> => {
-  try { await fn(); } catch (error) { ctx.ui.notify(`draft-stash: ${error instanceof Error ? error.message : String(error)}`, "error"); }
+const withErrorNotice = async (ctx: ExtensionContext, fn: () => void | Promise<void>): Promise<void> => {
+  try {
+    await fn();
+  } catch (error) {
+    ctx.ui.notify(`draft-stash: ${errorMessage(error)}`, "error");
+  }
 };
 
 export default function (pi: ExtensionAPI) {
@@ -35,7 +41,7 @@ export default function (pi: ExtensionAPI) {
     try {
       r = saveStash(root, text, new Date(), defaultTempRoots());
     } catch (error) {
-      ctx.ui.notify(`Stash failed, draft kept: ${error instanceof Error ? error.message : String(error)}`, "error");
+      ctx.ui.notify(`Stash failed, draft kept: ${errorMessage(error)}`, "error");
 
       return undefined;
     }
@@ -58,7 +64,7 @@ export default function (pi: ExtensionAPI) {
     try {
       result = popStash(root, info.name, new Date());
     } catch (error) {
-      ctx.ui.notify(`Restore failed: ${error instanceof Error ? error.message : String(error)}`, "error");
+      ctx.ui.notify(`Restore failed: ${errorMessage(error)}`, "error");
 
       return;
     }
@@ -96,7 +102,7 @@ export default function (pi: ExtensionAPI) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     pi.registerShortcut(key as Parameters<ExtensionAPI["registerShortcut"]>[0], {
       description: "Stash the prompt draft, or restore the newest stash when the editor is empty",
-      handler: (ctx) => safe(ctx, () => {
+      handler: (ctx) => withErrorNotice(ctx, () => {
         if (!ctx.hasUI || stashCurrent(ctx, true)) {return;}
 
         const newest = listStashes(root)[0];
@@ -112,7 +118,7 @@ export default function (pi: ExtensionAPI) {
     getArgumentCompletions: (prefix) =>
       // A fully typed word gets no suggestion, so Enter runs the command instead of accepting it.
       ["pop", "drop", "list"].flatMap((v) => (v.startsWith(prefix) && v !== prefix ? [{ value: v, label: v }] : [])),
-    handler: (args, ctx) => safe(ctx, async () => {
+    handler: (args, ctx) => withErrorNotice(ctx, async () => {
       if (!ctx.hasUI) {return;}
 
       const sub = args.trim();
@@ -158,7 +164,7 @@ export default function (pi: ExtensionAPI) {
 
     const name = pending;
     pending = undefined;
-    void safe(ctx, () => {
+    void withErrorNotice(ctx, () => {
       const info = listStashes(root).find((s) => s.name === name);
 
       if (info) {restore(ctx, info);}
