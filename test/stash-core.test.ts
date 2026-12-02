@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
+import {
+  existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   findImagePaths, formatAge, dropStash, listStashes, popStash, pruneTrash, saveStash, slugify, stampName,
 } from "../lib/stash-core.ts";
@@ -10,15 +12,18 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 
 function sandbox() {
-  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pds-")));
-  const tmpRoot = path.join(base, "tmp");
-  const root = path.join(base, "stash");
-  fs.mkdirSync(tmpRoot);
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "pds-")));
+  const tmpRoot = join(base, "tmp");
+  const root = join(base, "stash");
+  mkdirSync(tmpRoot);
+
   const img = (name: string, bytes = name) => {
-    const p = path.join(tmpRoot, name);
-    fs.writeFileSync(p, bytes);
+    const p = join(tmpRoot, name);
+    writeFileSync(p, bytes);
+
     return p;
   };
+
   return { base, tmpRoot, root, img };
 }
 
@@ -51,7 +56,7 @@ test("findImagePaths handles spaces, raw and backslash-escaped", () => {
   const raw = findImagePaths(`see ${p} now`, [s.tmpRoot]);
   assert.equal(raw.length, 1);
   assert.equal(raw[0].fsPath, p);
-  const escaped = p.replace(/ /g, "\\ ");
+  const escaped = p.replaceAll(" ", String.raw`\ `);
   const esc = findImagePaths(`see ${escaped} now`, [s.tmpRoot]);
   assert.equal(esc.length, 1);
   assert.equal(esc[0].fsPath, p);
@@ -71,8 +76,8 @@ test("findImagePaths finds two images on a line and the same image twice", () =>
 test("findImagePaths ignores non-matches and recovers after a missing path", () => {
   const s = sandbox();
   const txt = s.img("notes.txt");
-  const outside = path.join(s.base, "outside.png");
-  fs.writeFileSync(outside, "x");
+  const outside = join(s.base, "outside.png");
+  writeFileSync(outside, "x");
   assert.equal(findImagePaths(`${s.tmpRoot}/missing.png`, [s.tmpRoot]).length, 0);
   assert.equal(findImagePaths(txt, [s.tmpRoot]).length, 0);
   assert.equal(findImagePaths(outside, [s.tmpRoot]).length, 0);
@@ -93,12 +98,12 @@ test("saveStash round trip with images and a long pasted block", () => {
   const r = saveStash(s.root, text, now, [s.tmpRoot]);
   assert.match(r.name, /^20261010-174501-fix-this-and-also-line-0$/);
   assert.equal(r.imageCount, 2);
-  const saved = fs.readFileSync(path.join(r.dir, "prompt.md"), "utf8");
+  const saved = readFileSync(join(r.dir, "prompt.md"), "utf8");
   assert.ok(saved.includes(`${r.dir}/image-1.png`));
   assert.ok(saved.includes(`${r.dir}/image-2.jpg`));
   assert.ok(!saved.includes(s.tmpRoot));
-  assert.equal(fs.readFileSync(path.join(r.dir, "image-1.png"), "utf8"), "AAA");
-  assert.equal(fs.readFileSync(path.join(r.dir, "image-2.jpg"), "utf8"), "BBB");
+  assert.equal(readFileSync(join(r.dir, "image-1.png"), "utf8"), "AAA");
+  assert.equal(readFileSync(join(r.dir, "image-2.jpg"), "utf8"), "BBB");
   assert.ok(saved.endsWith(`\n${block}\n`));
 });
 
@@ -113,16 +118,16 @@ test("listStashes sorts newest first and skips non-stashes", () => {
   const s = sandbox();
   const older = saveStash(s.root, "older draft", new Date(2026, 9, 9, 8, 0, 0), [s.tmpRoot]);
   const newer = saveStash(s.root, `newer ${s.img("n.png")}`, new Date(2026, 9, 10, 9, 30, 0), [s.tmpRoot]);
-  fs.mkdirSync(path.join(s.root, ".trash", "20261011-000000-trashed"), { recursive: true });
-  fs.mkdirSync(path.join(s.root, "random-folder"));
-  fs.mkdirSync(path.join(s.root, "20261012-000000-no-prompt"));
+  mkdirSync(join(s.root, ".trash", "20261011-000000-trashed"), { recursive: true });
+  mkdirSync(join(s.root, "random-folder"));
+  mkdirSync(join(s.root, "20261012-000000-no-prompt"));
   const list = listStashes(s.root);
   assert.deepEqual(list.map((i) => i.name), [newer.name, older.name]);
   assert.equal(list[0].slug, "newer");
   assert.equal(list[0].imageCount, 1);
   assert.equal(list[1].imageCount, 0);
   assert.deepEqual(list[0].createdAt, new Date(2026, 9, 10, 9, 30, 0));
-  assert.deepEqual(listStashes(path.join(s.base, "nope")), []);
+  assert.deepEqual(listStashes(join(s.base, "nope")), []);
 });
 
 test("two stashes in the same second get a -2 suffix", () => {
@@ -138,19 +143,19 @@ test("popStash moves the folder to .trash and repoints images", () => {
   const s = sandbox();
   const r = saveStash(s.root, `look ${s.img("a.png")}`, new Date(), [s.tmpRoot]);
   const popped = popStash(s.root, r.name, new Date());
-  const trashDir = path.join(s.root, ".trash", r.name);
-  assert.ok(!fs.existsSync(r.dir));
+  const trashDir = join(s.root, ".trash", r.name);
+  assert.ok(!existsSync(r.dir));
   assert.ok(popped.text.includes(`${trashDir}/image-1.png`));
-  assert.ok(fs.existsSync(path.join(trashDir, "image-1.png")));
+  assert.ok(existsSync(join(trashDir, "image-1.png")));
   assert.deepEqual(popped.missing, []);
 });
 
 test("popStash reports images that were deleted", () => {
   const s = sandbox();
   const r = saveStash(s.root, `look ${s.img("a.png")}`, new Date(), [s.tmpRoot]);
-  fs.rmSync(path.join(r.dir, "image-1.png"));
+  rmSync(join(r.dir, "image-1.png"));
   const popped = popStash(s.root, r.name, new Date());
-  assert.deepEqual(popped.missing, [path.join(s.root, ".trash", r.name, "image-1.png")]);
+  assert.deepEqual(popped.missing, [join(s.root, ".trash", r.name, "image-1.png")]);
 });
 
 test("re-stashing popped text copies images out of .trash", () => {
@@ -159,8 +164,8 @@ test("re-stashing popped text copies images out of .trash", () => {
   const popped = popStash(s.root, r.name, new Date());
   const again = saveStash(s.root, popped.text, new Date(2026, 9, 10, 2, 0, 0), [s.tmpRoot]);
   assert.equal(again.imageCount, 1);
-  assert.equal(fs.readFileSync(path.join(again.dir, "image-1.png"), "utf8"), "PNG");
-  assert.ok(!fs.readFileSync(path.join(again.dir, "prompt.md"), "utf8").includes(".trash"));
+  assert.equal(readFileSync(join(again.dir, "image-1.png"), "utf8"), "PNG");
+  assert.ok(!readFileSync(join(again.dir, "prompt.md"), "utf8").includes(".trash"));
 });
 
 test("dropStash trashes and pruneTrash removes only old entries", () => {
@@ -171,14 +176,14 @@ test("dropStash trashes and pruneTrash removes only old entries", () => {
   dropStash(s.root, old.name, now);
   dropStash(s.root, recent.name, now);
   assert.deepEqual(listStashes(s.root), []);
-  const t = (n: string) => path.join(s.root, ".trash", n);
+  const t = (n: string) => join(s.root, ".trash", n);
   const fourDays = new Date(now.getTime() - 4 * DAY);
   const twoDays = new Date(now.getTime() - 2 * DAY);
-  fs.utimesSync(t(old.name), fourDays, fourDays);
-  fs.utimesSync(t(recent.name), twoDays, twoDays);
+  utimesSync(t(old.name), fourDays, fourDays);
+  utimesSync(t(recent.name), twoDays, twoDays);
   assert.equal(pruneTrash(s.root, now), 1);
-  assert.ok(!fs.existsSync(t(old.name)));
-  assert.ok(fs.existsSync(t(recent.name)));
+  assert.ok(!existsSync(t(old.name)));
+  assert.ok(existsSync(t(recent.name)));
 });
 
 test("formatAge boundaries", () => {
@@ -187,8 +192,8 @@ test("formatAge boundaries", () => {
   assert.equal(ago(59_000), "just now");
   assert.equal(ago(60_000), "1m");
   assert.equal(ago(59 * 60_000), "59m");
-  assert.equal(ago(3600_000), "1h");
-  assert.equal(ago(23 * 3600_000), "23h");
+  assert.equal(ago(3_600_000), "1h");
+  assert.equal(ago(23 * 3_600_000), "23h");
   assert.equal(ago(DAY), "1d");
   assert.equal(ago(3 * DAY), "3d");
 });

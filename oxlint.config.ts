@@ -22,4 +22,11 @@ export default defineConfig({
     "anti-slop/require-readable-spacing": "error",
     "anti-slop/require-safety-comment-for-type-assertion": "error",
   },
+  overrides: [
+    {
+      // node:test's top-level test() returns a promise that the runner tracks itself, so awaiting or voiding each call adds nothing.
+      files: ["test/**/*.test.ts"],
+      rules: { "typescript/no-floating-promises": "off" },
+    },
+  ],
 });
