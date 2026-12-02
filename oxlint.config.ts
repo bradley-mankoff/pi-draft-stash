@@ -1,5 +1,5 @@
-import cloudflare from '@cloudflare/oxlint-config';
-import { defineConfig } from 'oxlint';
+import cloudflare from "@cloudflare/oxlint-config";
+import { defineConfig } from "oxlint";
 
 export default defineConfig({
   extends: [cloudflare],
@@ -7,19 +7,19 @@ export default defineConfig({
   ignorePatterns: [
     ...cloudflare.ignorePatterns,
     // Agent tooling folders hold state, not project source.
-    '.beads/**',
-    '.archon/**',
-    '.gitnexus/**',
+    ".beads/**",
+    ".archon/**",
+    ".gitnexus/**",
     // Vendored anti-slop code keeps upstream's style, so this repo's rules do not lint it.
-    'tools/oxlint/anti-slop/**',
+    "tools/oxlint/anti-slop/**",
   ],
-  jsPlugins: [{ name: 'anti-slop', specifier: './tools/oxlint/anti-slop/index.ts' }],
+  jsPlugins: [{ name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" }],
   rules: {
-    'anti-slop/no-module-mocking': 'error',
-    'anti-slop/no-runtime-typeof': 'error',
-    'anti-slop/no-shape-in-symbol-names': 'error',
-    'anti-slop/no-unknown-parameters': 'error',
-    'anti-slop/require-readable-spacing': 'error',
-    'anti-slop/require-safety-comment-for-type-assertion': 'error',
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-runtime-typeof": "error",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/require-readable-spacing": "error",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
   },
 });

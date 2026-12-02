@@ -15,7 +15,7 @@ One line per generic rule in anti-slop's README. "Covered" means the preset enab
 - `no-chained-type-assertions`: covered by `quality/no-chained-type-assertions`.
 - `no-conditional-empty-object-spread`: covered by `quality/no-conditional-empty-object-spread`.
 - `no-known-value-widening`: covered by `quality/no-known-value-widening`.
-- `no-module-mocking`: vendored. The preset's `jest/no-mocks-import` flags imports from `__mocks__` folders, not `vi.mock(...)` calls.
+- `no-module-mocking`: vendored. The preset enables no rule that reports `vi.mock(...)`, `vi.doMock(...)` or `unstable_mockModule(...)` calls; its one vitest rule is `vitest/require-awaited-expect-poll`.
 - `no-object-parameters`: covered by `quality/no-object-parameters`.
 - `no-reflect-apply`: covered by `quality/no-reflect-apply`.
 - `no-reflect-get`: covered by `quality/no-reflect-get`.
@@ -37,7 +37,7 @@ One line per generic rule in anti-slop's README. "Covered" means the preset enab
 - `vendor/eslint-stylistic/`: the padding-line engine that `require-readable-spacing` imports. Its `UPSTREAM.md` and `LICENSE` come from ESLint Stylistic, commit `435c3ea0fd26a5fef9042c4b36b6e165fbbf8d08`.
 - `LICENSE`: anti-slop's MIT license, copied from the upstream root.
 
-Upstream tests are not copied. The plugin is checked by linting a fixture file that uses each vendored rule's pattern.
+Upstream tests are not copied. The plugin was checked once by linting a temporary fixture with one pattern per vendored rule. No fixture is committed, so an update needs a new check.
 
 ## Updating
 
